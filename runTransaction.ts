@@ -28,7 +28,18 @@ export function runTransaction<
             transaction.objectStore(name)
         ) as StoresTuple<Names>;
 
-        const iterator = generatorFn(...stores, ...args);
+        function abortAndReject(error: unknown): void {
+            try { transaction.abort(); } catch (_) {}
+            reject(error);
+        }
+
+        let iterator: TransactionGenerator;
+        try {
+            iterator = generatorFn(...stores, ...args);
+        } catch (error) {
+            abortAndReject(error);
+            return;
+        }
 
         function advanceIterator(
             nextValue?: unknown
@@ -38,7 +49,7 @@ export function runTransaction<
                     ? iterator.next()
                     : iterator.next(nextValue);
             } catch (error) {
-                reject(error);
+                abortAndReject(error);
                 return undefined;
             }
         }
@@ -56,7 +67,7 @@ export function runTransaction<
                         handleRequest(result.value);
                     }
                 } catch (error) {
-                    reject(error);
+                    abortAndReject(error);
                 }
             };
         }
