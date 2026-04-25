@@ -1,0 +1,88 @@
+type StoreName = string;
+
+type StoresTuple<Names extends readonly StoreName[]> = {
+    [Index in keyof Names]: IDBObjectStore;
+};
+
+type TransactionGenerator = Generator<IDBRequest<unknown>, void>;
+
+type TransactionGeneratorFactory<
+    Names extends readonly StoreName[],
+    Args extends unknown[]
+> = (...args: [...StoresTuple<Names>, ...Args]) => TransactionGenerator;
+
+export function runTransaction<
+    Names extends readonly StoreName[],
+    Args extends unknown[]
+>(
+    db: IDBDatabase,
+    storeNames: Names,
+    mode: IDBTransactionMode,
+    generatorFn: TransactionGeneratorFactory<Names, Args>,
+    ...args: Args
+): Promise<void> {
+    return new Promise((resolve, reject) => {
+        const transaction = db.transaction(storeNames, mode);
+
+        const stores = storeNames.map((name) =>
+            transaction.objectStore(name)
+        ) as StoresTuple<Names>;
+
+        const iterator = generatorFn(...stores, ...args);
+
+        function advanceIterator(
+            nextValue?: unknown
+        ): IteratorResult<IDBRequest<unknown>, void> | undefined {
+            try {
+                return nextValue === undefined
+                    ? iterator.next()
+                    : iterator.next(nextValue);
+            } catch (error) {
+                reject(error);
+                return undefined;
+            }
+        }
+
+        function handleRequest(request: IDBRequest<unknown>): void {
+            request.onsuccess = () => {
+                step(request.result);
+            };
+
+            request.onerror = (event) => {
+                event.preventDefault();
+                try {
+                    const result = iterator.throw(request.error);
+                    if (!result.done) {
+                        handleRequest(result.value);
+                    }
+                } catch (error) {
+                    reject(error);
+                }
+            };
+        }
+
+        function step(nextValue?: unknown): void {
+            const result = advanceIterator(nextValue);
+
+            if (!result || result.done) {
+                return;
+            }
+
+            handleRequest(result.value);
+        }
+
+        transaction.oncomplete = () => resolve();
+
+        transaction.onerror = () => {
+            const error = transaction.error;
+            reject(error);
+        };
+
+        transaction.onabort = () => {
+            reject(transaction.error ?? new DOMException('Transaction aborted', 'AbortError'));
+        };
+
+        step();
+    });
+}
+
