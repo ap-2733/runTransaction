@@ -1,5 +1,5 @@
 {
-  "name": "indexed_util",
+  "name": "run_transaction",
   "version": "1.0.0",
   "description": "",
   "license": "ISC",
@@ -7,6 +7,22 @@
   "type": "commonjs",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "jest"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "transform": {
+      "^.+\\.tsx?$": "babel-jest"
+    }
+  },
+  "dependencies": {
+    "fake-indexeddb": "^6.2.5",
+    "jest": "^30.3.0"
+  },
+  "devDependencies": {
+    "@babel/preset-env": "^7.29.2",
+    "@babel/preset-typescript": "^7.28.5",
+    "@types/jest": "^30.0.0",
+    "typescript": "^6.0.3"
   }
 }

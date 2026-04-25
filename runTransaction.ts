@@ -4,7 +4,7 @@ type StoresTuple<Names extends readonly StoreName[]> = {
     [Index in keyof Names]: IDBObjectStore;
 };
 
-type TransactionGenerator = Generator<IDBRequest<unknown>, void>;
+type TransactionGenerator = Generator<IDBRequest, void>;
 
 type TransactionGeneratorFactory<
     Names extends readonly StoreName[],
@@ -32,7 +32,7 @@ export function runTransaction<
 
         function advanceIterator(
             nextValue?: unknown
-        ): IteratorResult<IDBRequest<unknown>, void> | undefined {
+        ): IteratorResult<IDBRequest, void> | undefined {
             try {
                 return nextValue === undefined
                     ? iterator.next()
@@ -43,7 +43,7 @@ export function runTransaction<
             }
         }
 
-        function handleRequest(request: IDBRequest<unknown>): void {
+        function handleRequest(request: IDBRequest): void {
             request.onsuccess = () => {
                 step(request.result);
             };
@@ -74,8 +74,9 @@ export function runTransaction<
         transaction.oncomplete = () => resolve();
 
         transaction.onerror = () => {
-            const error = transaction.error;
-            reject(error);
+            if (transaction.error !== null) {
+                reject(transaction.error);
+            }
         };
 
         transaction.onabort = () => {
